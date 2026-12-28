@@ -59,12 +59,6 @@ To check if your changes pass pre-commit without committing, run:
     pre-commit run --all-files
 ```
 
-To run the tests and view coverage, execute:
-
-```shell
-    uv run pytest
-```
-
 ## Packages
 
 [uv](https://github.com/astral-sh/uv) is used for package management.  If
@@ -96,4 +90,10 @@ Linting and syntax checking can be run with:
 
 ```shell
     uv run ruff check
+```
+
+To run the tests and view coverage, execute:
+
+```shell
+    uv run pytest
 ```

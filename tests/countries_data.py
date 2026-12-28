@@ -1,6 +1,9 @@
+from typing import ClassVar
+
+
 class CountriesData:
-    country = {"name": "Afghanistan", "iso3": "AFG", "iso2": "AF"}
-    madeupcountry = {"name": "XCountry", "iso3": "XYZ", "iso2": "XY"}
+    country: ClassVar[dict] = {"name": "Afghanistan", "iso3": "AFG", "iso2": "AF"}
+    madeupcountry: ClassVar[dict] = {"name": "XCountry", "iso3": "XYZ", "iso2": "XY"}
 
     countries = (
         {

@@ -145,11 +145,10 @@ def get_unit(indicator_name):
         findrangeonly = re.search(r"^[0-9]+-[0-9]+$", result)
         if findrangeonly is None:
             findvalonly = re.search(r"^[0-9]+$", result)
-            if findvalonly is None:
-                if not (found_per and "per" not in result):
-                    finddollarval = re.search(r"\$[0-9]+", result)
-                    if finddollarval is None:
-                        return result
+            if findvalonly is None and not (found_per and "per" not in result):
+                finddollarval = re.search(r"\$[0-9]+", result)
+                if finddollarval is None:
+                    return result
     if found_per:
         if indicator_name[:9] == "Number of":
             return indicator_name[10:].strip()
@@ -199,8 +198,8 @@ def generate_dataset_and_showcase(configuration, downloader, folder, country, to
     countryiso = country["iso3"]
     try:
         dataset = get_dataset(slugified_name, title, countryiso)
-    except HDXError as e:
-        logger.exception(f"{countryname} has a problem! {e}")
+    except HDXError:
+        logger.exception(f"{countryname} has a problem!")
         return None, None, None, topicname
 
     tag_mappings = configuration["tag_mappings"]
@@ -340,8 +339,8 @@ def generate_combined_dataset_and_showcase(
     countryiso = country["iso3"]
     try:
         dataset = get_dataset(slugified_name, title, countryiso)
-    except HDXError as e:
-        logger.exception(f"{countryname} has a problem! {e}")
+    except HDXError:
+        logger.exception(f"{countryname} has a problem!")
         return None, None
     dataset.add_tags(tags)
     topiclist = []
@@ -364,7 +363,7 @@ def generate_combined_dataset_and_showcase(
         "name": res_name,
         "description": f"csv containing {indicators} indicators",
     }
-    resource, results = dataset.generate_resource(
+    resource, _ = dataset.generate_resource(
         folder,
         filename,
         rows,

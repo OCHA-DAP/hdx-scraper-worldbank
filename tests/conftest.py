@@ -1,5 +1,6 @@
 from os.path import join
 from types import SimpleNamespace
+from typing import ClassVar
 
 import pytest
 from hdx.api.configuration import Configuration
@@ -53,7 +54,7 @@ def downloader():
             pass
 
     class Download:
-        topics = [
+        topics: ClassVar[list] = [
             {
                 i: TopicsData.topics[0][i].replace("and", "&")
                 for i in TopicsData.topics[0]

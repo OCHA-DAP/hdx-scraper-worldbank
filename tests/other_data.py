@@ -1,5 +1,8 @@
+from typing import ClassVar
+
+
 class OtherData:
-    sources = [
+    sources: ClassVar[list] = [
         {
             "id": "2",
             "lastupdated": "2019-09-27",
