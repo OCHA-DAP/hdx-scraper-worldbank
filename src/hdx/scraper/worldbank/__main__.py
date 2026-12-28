@@ -11,7 +11,7 @@ from hdx.api.configuration import Configuration
 from hdx.data.hdxobject import HDXError
 from hdx.data.user import User
 from hdx.facades.simple import facade
-from hdx.utilities.downloader import Download, DownloadError
+from hdx.utilities.downloader import Download
 from hdx.utilities.path import (
     progress_storing_folder,
     script_dir_plus_file,
@@ -22,7 +22,7 @@ from tenacity import (
     retry,
     retry_if_exception_type,
     stop_after_attempt,
-    wait_fixed,
+    wait_exponential,
 )
 
 from hdx.scraper.worldbank._version import __version__
@@ -88,13 +88,11 @@ def main():
                 batch=batch,
             )
 
+            # Waits double from 1 minute to 1 hour, about 4 hours in total
             @retry(
-                retry=(
-                    retry_if_exception_type(DownloadError)
-                    | retry_if_exception_type(HDXError)
-                ),
-                stop=stop_after_attempt(5),
-                wait=wait_fixed(3600),
+                retry=retry_if_exception_type(HDXError),
+                stop=stop_after_attempt(10),
+                wait=wait_exponential(multiplier=60, max=3600),
                 after=after_log(logger, logging.INFO),
             )
             def process_country(nextdict):
