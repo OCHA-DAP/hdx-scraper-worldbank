@@ -9,14 +9,27 @@ Generates World Bank datasets.
 
 import logging
 import re
+from time import perf_counter
 
 from hdx.data.dataset import Dataset
 from hdx.data.hdxobject import HDXError
 from hdx.data.showcase import Showcase
 from hdx.utilities.dictandlist import dict_of_lists_add
+from hdx.utilities.downloader import DownloadError
 from slugify import slugify
+from tenacity import (
+    RetryCallState,
+    retry,
+    retry_if_exception_type,
+    stop_after_attempt,
+    wait_exponential,
+)
 
 logger = logging.getLogger(__name__)
+
+REQUEST_TIMEOUT = 300  # seconds without a response before a request fails
+SLOW_REQUEST = 10  # seconds after which a request is logged at INFO
+
 headers = [
     "Country Name",
     "Country ISO3",
@@ -28,10 +41,43 @@ headers = [
 resource_name = "%s Indicators for %s"
 
 
+def log_failed_request(retry_state: RetryCallState) -> None:
+    error = retry_state.outcome.exception()
+    logger.warning(
+        f"World Bank request attempt {retry_state.attempt_number} failed: {error} "
+        f"Cause: {error.__cause__!r}. "
+        f"Retrying in {retry_state.next_action.sleep:.0f}s"
+    )
+
+
+# Waits of 1, 2, 4, 8, 16 and 30 minutes, on top of the session's own quick retries
+@retry(
+    retry=retry_if_exception_type(DownloadError),
+    stop=stop_after_attempt(7),
+    wait=wait_exponential(multiplier=60, max=1800),
+    before_sleep=log_failed_request,
+    reraise=True,
+)
+def download_json(downloader, url):
+    """Download JSON from the World Bank API, logging time taken and retries"""
+    start = perf_counter()
+    response = downloader.download(url, timeout=REQUEST_TIMEOUT)
+    elapsed = perf_counter() - start
+    retries = response.raw.retries
+    history = retries.history if retries else ()
+    causes = [x.status or repr(x.error) for x in history]
+    level = logging.INFO if causes or elapsed >= SLOW_REQUEST else logging.DEBUG
+    logger.log(
+        level,
+        f"World Bank request took {elapsed:.1f}s, status {response.status_code}, "
+        f"{len(causes)} retries {causes}: {url}",
+    )
+    return response.json()
+
+
 def get_topics(base_url, downloader):
     url = f"{base_url}v2/en/source?format=json&per_page=10000"
-    response = downloader.download(url)
-    json = response.json()
+    json = download_json(downloader, url)
     valid_sources = []
     for source in json[1]:
         if source["dataavailability"] != "Y":
@@ -40,8 +86,7 @@ def get_topics(base_url, downloader):
             continue
         valid_sources.append(source["id"])
     url = f"{base_url}v2/en/topic?format=json&per_page=10000"
-    response = downloader.download(url)
-    json = response.json()
+    json = download_json(downloader, url)
     topics = json[1]
     for topic in json[1]:
         tags = []
@@ -57,8 +102,7 @@ def get_topics(base_url, downloader):
         url = (
             f"{base_url}v2/en/topic/{topic['id']}/indicator?format=json&per_page=10000"
         )
-        response = downloader.download(url)
-        json = response.json()
+        json = download_json(downloader, url)
         sources = {}
         for indicator in json[1]:
             source_id = indicator["source"]["id"]
@@ -72,8 +116,7 @@ def get_topics(base_url, downloader):
 
 def get_countries(base_url, downloader):
     url = f"{base_url}v2/en/country?format=json&per_page=10000"
-    response = downloader.download(url)
-    json = response.json()
+    json = download_json(downloader, url)
     countries = []
     for country in json[1]:
         if country["region"]["value"] != "Aggregates":
@@ -102,11 +145,10 @@ def get_unit(indicator_name):
         findrangeonly = re.search(r"^[0-9]+-[0-9]+$", result)
         if findrangeonly is None:
             findvalonly = re.search(r"^[0-9]+$", result)
-            if findvalonly is None:
-                if not (found_per and "per" not in result):
-                    finddollarval = re.search(r"\$[0-9]+", result)
-                    if finddollarval is None:
-                        return result
+            if findvalonly is None and not (found_per and "per" not in result):
+                finddollarval = re.search(r"\$[0-9]+", result)
+                if finddollarval is None:
+                    return result
     if found_per:
         if indicator_name[:9] == "Number of":
             return indicator_name[10:].strip()
@@ -156,8 +198,8 @@ def generate_dataset_and_showcase(configuration, downloader, folder, country, to
     countryiso = country["iso3"]
     try:
         dataset = get_dataset(slugified_name, title, countryiso)
-    except HDXError as e:
-        logger.exception(f"{countryname} has a problem! {e}")
+    except HDXError:
+        logger.exception(f"{countryname} has a problem!")
         return None, None, None, topicname
 
     tag_mappings = configuration["tag_mappings"]
@@ -222,8 +264,7 @@ def generate_dataset_and_showcase(configuration, downloader, folder, country, to
                     )
                 i = ie - indicator_limit
             url = f"{start_url}{indicators_string}?source={source_id}&format=json&per_page=10000"
-            response = downloader.download(url)
-            json = response.json()
+            json = download_json(downloader, url)
             if "message" in json[0] or json[0]["total"] == 0:
                 i += indicator_limit
                 continue
@@ -298,8 +339,8 @@ def generate_combined_dataset_and_showcase(
     countryiso = country["iso3"]
     try:
         dataset = get_dataset(slugified_name, title, countryiso)
-    except HDXError as e:
-        logger.exception(f"{countryname} has a problem! {e}")
+    except HDXError:
+        logger.exception(f"{countryname} has a problem!")
         return None, None
     dataset.add_tags(tags)
     topiclist = []
@@ -322,7 +363,7 @@ def generate_combined_dataset_and_showcase(
         "name": res_name,
         "description": f"csv containing {indicators} indicators",
     }
-    resource, results = dataset.generate_resource(
+    resource, _ = dataset.generate_resource(
         folder,
         filename,
         rows,
@@ -388,8 +429,7 @@ def generate_topline_dataset(
 ):
     tlstr = ";".join(topline_indicators)
     url = f"{base_url}v2/en/country/all/indicator/{tlstr}?source=2&mrnev=1&format=json&per_page=10000"
-    response = downloader.download(url)
-    json = response.json()
+    json = download_json(downloader, url)
     if json[0]["total"] == 0:
         raise ValueError("No values returned!")
     if json[0]["pages"] != 1:

@@ -1,5 +1,8 @@
+from typing import ClassVar
+
+
 class TopicsData:
-    gender = [
+    gender: ClassVar[list] = [
         {
             "id": "SH.STA.MMRT",
             "name": "Maternal mortality ratio (modeled estimate, per 100, 000 live births)",
@@ -51,7 +54,7 @@ class TopicsData:
             ],
         },
     ]
-    poverty = [
+    poverty: ClassVar[list] = [
         {
             "id": "SI.POV.GAPS",
             "name": "Poverty gap at $1.90 a day (2011 PPP) (%)",
@@ -62,7 +65,7 @@ class TopicsData:
             "topics": [{"id": "11", "value": "Poverty "}],
         }
     ]
-    health = [
+    health: ClassVar[list] = [
         {
             "id": "SP.POP.TOTL",
             "name": "Population, total",
@@ -76,7 +79,7 @@ class TopicsData:
             ],
         }
     ]
-    population = [
+    population: ClassVar[list] = [
         {
             "id": "SP2.POP.TOTL",
             "name": "Population2, total",
@@ -90,7 +93,7 @@ class TopicsData:
             ],
         }
     ]
-    economics = [
+    economics: ClassVar[list] = [
         {
             "id": "XX.YYY.ZZZZ",
             "name": "Economics",
@@ -102,7 +105,7 @@ class TopicsData:
         },
     ]
 
-    topics = [
+    topics: ClassVar[list] = [
         {
             "id": "17",
             "value": "Gender and Science",

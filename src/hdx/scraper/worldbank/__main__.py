@@ -11,7 +11,7 @@ from hdx.api.configuration import Configuration
 from hdx.data.hdxobject import HDXError
 from hdx.data.user import User
 from hdx.facades.simple import facade
-from hdx.utilities.downloader import Download, DownloadError
+from hdx.utilities.downloader import Download
 from hdx.utilities.path import (
     progress_storing_folder,
     script_dir_plus_file,
@@ -22,7 +22,7 @@ from tenacity import (
     retry,
     retry_if_exception_type,
     stop_after_attempt,
-    wait_fixed,
+    wait_exponential,
 )
 
 from hdx.scraper.worldbank._version import __version__
@@ -59,70 +59,70 @@ def main():
     configuration = Configuration.read()
     User.check_current_user_write_access("905a9a49-5325-4a31-a9d7-147a60a8387c")
 
-    with Download(status_forcelist=[400, 429, 500, 502, 503, 504]) as downloader:
-        with wheretostart_tempdir_batch(folder=_LOOKUP) as info:
-            folder = info["folder"]
-            batch = info["batch"]
-            configuration = Configuration.read()
-            base_url = configuration["base_url"]
-            topics = get_topics(base_url, downloader)
-            countries = get_countries(base_url, downloader)
-            logger.info(f"Number of countries: {len(countries)}")
+    with (
+        Download(status_forcelist=[400, 429, 500, 502, 503, 504]) as downloader,
+        wheretostart_tempdir_batch(folder=_LOOKUP) as info,
+    ):
+        folder = info["folder"]
+        batch = info["batch"]
+        configuration = Configuration.read()
+        base_url = configuration["base_url"]
+        topics = get_topics(base_url, downloader)
+        countries = get_countries(base_url, downloader)
+        logger.info(f"Number of countries: {len(countries)}")
 
-            dataset = generate_topline_dataset(
-                base_url,
+        dataset = generate_topline_dataset(
+            base_url,
+            downloader,
+            folder,
+            countries,
+            configuration["topline_indicators"],
+        )
+        logger.info("Adding topline indicators")
+        dataset.update_from_yaml(
+            script_dir_plus_file(
+                join("config", "hdx_topline_dataset_static.yaml"), main
+            )
+        )
+        dataset.create_in_hdx(
+            remove_additional_resources=True,
+            updated_by_script=_UPDATED_BY_SCRIPT,
+            batch=batch,
+        )
+
+        # Waits double from 1 minute to 1 hour, about 4 hours in total
+        @retry(
+            retry=retry_if_exception_type(HDXError),
+            stop=stop_after_attempt(10),
+            wait=wait_exponential(multiplier=60, max=3600),
+            after=after_log(logger, logging.INFO),
+        )
+        def process_country(nextdict):
+            dataset, showcase = generate_all_datasets_showcases(
+                configuration,
                 downloader,
                 folder,
-                countries,
-                configuration["topline_indicators"],
+                nextdict,
+                topics,
+                create_dataset_showcase,
+                batch,
             )
-            logger.info("Adding topline indicators")
-            dataset.update_from_yaml(
-                script_dir_plus_file(
-                    join("config", "hdx_topline_dataset_static.yaml"), main
-                )
-            )
-            dataset.create_in_hdx(
-                remove_additional_resources=True,
-                updated_by_script=_UPDATED_BY_SCRIPT,
-                batch=batch,
-            )
-
-            @retry(
-                retry=(
-                    retry_if_exception_type(DownloadError)
-                    | retry_if_exception_type(HDXError)
-                ),
-                stop=stop_after_attempt(5),
-                wait=wait_fixed(3600),
-                after=after_log(logger, logging.INFO),
-            )
-            def process_country(nextdict):
-                dataset, showcase = generate_all_datasets_showcases(
-                    configuration,
-                    downloader,
-                    folder,
-                    nextdict,
-                    topics,
-                    create_dataset_showcase,
-                    batch,
-                )
-                if dataset is not None:
-                    dataset.update_from_yaml(
-                        script_dir_plus_file(
-                            join("config", "hdx_dataset_static.yaml"), main
-                        )
+            if dataset is not None:
+                dataset.update_from_yaml(
+                    script_dir_plus_file(
+                        join("config", "hdx_dataset_static.yaml"), main
                     )
-                    dataset.create_in_hdx(
-                        remove_additional_resources=True,
-                        updated_by_script=_UPDATED_BY_SCRIPT,
-                        batch=batch,
-                    )
-                    showcase.create_in_hdx()
-                    showcase.add_dataset(dataset)
+                )
+                dataset.create_in_hdx(
+                    remove_additional_resources=True,
+                    updated_by_script=_UPDATED_BY_SCRIPT,
+                    batch=batch,
+                )
+                showcase.create_in_hdx()
+                showcase.add_dataset(dataset)
 
-            for _, nextdict in progress_storing_folder(info, countries, "iso3"):
-                process_country(nextdict)
+        for _, nextdict in progress_storing_folder(info, countries, "iso3"):
+            process_country(nextdict)
 
 
 if __name__ == "__main__":

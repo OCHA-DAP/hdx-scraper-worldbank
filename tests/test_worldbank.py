@@ -5,6 +5,7 @@ Unit tests for worldbank.
 """
 
 from os.path import join
+from typing import ClassVar
 
 import pytest
 from hdx.utilities.compare import assert_files_same
@@ -26,7 +27,7 @@ from hdx.scraper.worldbank.pipeline import (
 
 
 class TestWorldBank:
-    dataset = {
+    dataset: ClassVar[dict] = {
         "name": "world-bank-gender-and-science-indicators-for-afghanistan",
         "title": "Afghanistan - Gender and Science",
         "maintainer": "085d3bd8-9035-4b0e-9d2d-80e849dd7b07",
@@ -48,7 +49,7 @@ class TestWorldBank:
         "notes": "Contains data from the World Bank's [data portal](http://data.worldbank.org/). There is also a [consolidated country dataset](https://feature.data-humdata-org.ahconu.org/dataset/world-bank-combined-indicators-for-afghanistan) on HDX.\n\nGender equality is a core development objective...",
         "dataset_date": "[2016-01-01T00:00:00 TO 2017-12-31T23:59:59]",
     }
-    resources = [
+    resources: ClassVar[list] = [
         {
             "name": "Gender and Science Indicators for Afghanistan",
             "description": "csv containing Gender and Science indicators\n\nIndicators: Adolescent fertility rate, Law prohibits or invalidates child or early marriage, Lifetime risk of maternal death, Maternal mortality ratio",

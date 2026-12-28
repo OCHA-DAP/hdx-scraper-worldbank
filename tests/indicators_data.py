@@ -1,5 +1,8 @@
+from typing import ClassVar
+
+
 class IndicatorsData:
-    indicators = [
+    indicators: ClassVar[list] = [
         {
             "page": 1,
             "pages": 1,
@@ -129,7 +132,7 @@ class IndicatorsData:
         ],
     ]
 
-    indicatorsp = [
+    indicatorsp: ClassVar[list] = [
         {
             "page": 1,
             "pages": 1,
@@ -155,7 +158,7 @@ class IndicatorsData:
         ],
     ]
 
-    indicatorsh = [
+    indicatorsh: ClassVar[list] = [
         {
             "page": 1,
             "pages": 1,
@@ -178,7 +181,7 @@ class IndicatorsData:
         ],
     ]
 
-    indicatorsx = [
+    indicatorsx: ClassVar[list] = [
         {
             "page": 1,
             "pages": 2,
@@ -201,7 +204,7 @@ class IndicatorsData:
         ],
     ]
 
-    indicators1 = [
+    indicators1: ClassVar[list] = [
         {
             "page": 1,
             "pages": 1,
@@ -240,7 +243,7 @@ class IndicatorsData:
         ],
     ]
 
-    indicators2 = [
+    indicators2: ClassVar[list] = [
         {
             "page": 1,
             "pages": 1,
@@ -279,7 +282,7 @@ class IndicatorsData:
         ],
     ]
 
-    indicatorst = [
+    indicatorst: ClassVar[list] = [
         {
             "page": 1,
             "pages": 1,

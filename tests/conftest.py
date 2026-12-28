@@ -1,4 +1,6 @@
 from os.path import join
+from types import SimpleNamespace
+from typing import ClassVar
 
 import pytest
 from hdx.api.configuration import Configuration
@@ -44,12 +46,15 @@ def configuration():
 @pytest.fixture(scope="session")
 def downloader():
     class Response:
+        status_code = 200
+        raw = SimpleNamespace(retries=None)
+
         @staticmethod
         def json():
             pass
 
     class Download:
-        topics = [
+        topics: ClassVar[list] = [
             {
                 i: TopicsData.topics[0][i].replace("and", "&")
                 for i in TopicsData.topics[0]
@@ -78,7 +83,7 @@ def downloader():
         ]
 
         @staticmethod
-        def download(url):
+        def download(url, timeout=None):
             response = Response()
             if url == "http://lala/v2/en/source?format=json&per_page=10000":
 
